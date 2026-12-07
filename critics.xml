@@ -1,0 +1,10 @@
+<class_libraries>
+  <library path="social_people_critic">
+    <class name="mppi::critics::SocialPeopleCritic"
+           type="mppi::critics::SocialPeopleCritic"
+           base_class_type="mppi::critics::CriticFunction">
+      <description>Spatio-temporal social navigation critic for MPPI using /people predictions, asymmetric proxemic zones, and configurable robot footprint.</description>
+    </class>
+  </library>
+</class_libraries>
+
