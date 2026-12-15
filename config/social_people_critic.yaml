@@ -32,4 +32,17 @@ controller_server:
         velocity_elongation_gain: 0.50
         stationary_vel_threshold: 0.12
         debug_mode: false
+        # Social Momentum (legible passing side)
+        enable_social_momentum: true
+        sm_cost_weight: 6.0
+        sm_interaction_radius: 3.5
+        sm_fov_angle: 1.5708
+        sm_horizon_s: 1.2
+        sm_deadband: 0.05
+        sm_dominant_side: "right"
+        sm_legibility_gain: 1.0
+        sm_momentum_scale: 0.5
+        sm_inversion_penalty: 2.5
+        sm_debug_markers: false
+        sm_debug_topic: "~/social_momentum_markers"
 

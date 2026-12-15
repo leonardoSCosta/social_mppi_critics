@@ -37,4 +37,16 @@ Vectorized (`xtensor` + `xsimd`) spatio-temporal critic that scores MPPI candida
 | `velocity_elongation_gain` | double | `0.50` | Yes | Extra frontal elongation gain $k_v$ (s/m) scaled by pedestrian speed $|v|$. |
 | `stationary_vel_threshold` | double | `0.12` | Yes | Speed threshold (m/s) below which a pedestrian is treated as stationary (isotropic personal zone). |
 | `debug_mode` | bool | `false` | No | Publishes `visualization_msgs/msg/MarkerArray` on `~/social_people_markers`. |
+| `enable_social_momentum` | bool | `true` | Yes | Enables/disables the Social Momentum legibility cost term (zero CPU cost when `false`). |
+| `sm_cost_weight` | double | `6.0` | Yes | Global weight applied to the Social Momentum cost term. |
+| `sm_interaction_radius` | double | `3.5` | Yes | Max distance (m) to consider a pedestrian reactive in Social Momentum. |
+| `sm_fov_angle` | double | `1.5708` | Yes | Frontal FOV half-angle (rad) relative to robot heading (`pi/2` = -90° to +90°). |
+| `sm_horizon_s` | double | `1.2` | Yes | Legibility time window (s) evaluated from `t=0`. |
+| `sm_deadband` | double | `0.05` | Yes | Threshold on `|Lz0|` below which tie-break uses `sm_dominant_side`. |
+| `sm_dominant_side` | string | `"right"` | Yes | Tie-break passing side (`"right"` = CCW `+1.0`, `"left"` = CW `-1.0`). |
+| `sm_legibility_gain` | double | `1.0` | Yes | Saturated legibility gain when maintaining the passing side. |
+| `sm_momentum_scale` | double | `0.5` | Yes | Scale `L_scale` inside `tanh(aligned_L / L_scale)`. |
+| `sm_inversion_penalty` | double | `2.5` | Yes | Extra penalty applied when a trajectory inverts the angular momentum sign (`aligned_L <= 0`). |
+| `sm_debug_markers` | bool | `false` | Yes | Dynamically toggles publishing curved passing-side arcs on `sm_debug_topic` (rate-limited to 10 Hz). |
+| `sm_debug_topic` | string | `"~/social_momentum_markers"` | No | Output topic for Social Momentum visual debug `MarkerArray`. |
 

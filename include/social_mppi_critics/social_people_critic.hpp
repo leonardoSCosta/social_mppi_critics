@@ -4,6 +4,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <xtensor/xtensor.hpp>
@@ -12,7 +13,6 @@
 #include "nav2_mppi_controller/critic_function.hpp"
 #include "people_msgs/msg/people.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "rclcpp_lifecycle/lifecycle_publisher.hpp"
 #include "tf2_ros/buffer.h"
 #include "visualization_msgs/msg/marker_array.hpp"
 
@@ -57,13 +57,38 @@ struct SocialPeopleConfig
   float stationary_vel_threshold{0.12f};
 };
 
+struct SocialMomentumConfig
+{
+  bool enable{true};
+  float cost_weight{6.0f};
+  float interaction_radius{3.5f};
+  float fov_angle{1.5708f};
+  float horizon_s{1.2f};
+  float deadband{0.05f};
+  std::string dominant_side{"right"};
+  float legibility_gain{1.0f};
+  float momentum_scale{0.5f};
+  float inversion_penalty{2.5f};
+};
+
+struct ReactiveAgentInteraction
+{
+  PersonTrack person;
+  float dist0{0.0f};
+  float lz0{0.0f};
+  float desired_sign{1.0f};  // +1.0 CCW (right passing), -1.0 CW (left passing)
+  float weight{1.0f};
+  bool used_default_tiebreak{false};
+};
+
 /**
  * @class mppi::critics::SocialPeopleCritic
  * @brief Spatio-temporal social navigation critic plugin for nav2_mppi_controller.
  *
  * Evaluates MPPI candidate trajectories against predicted future pedestrian positions
  * from /people using vectorized xtensor operations, asymmetric Dual-Gaussian personal
- * zones, severe intimate zone penalties, and configurable robot footprint geometry.
+ * zones, severe intimate zone penalties, configurable robot footprint geometry, and
+ * an optional Social Momentum legibility term.
  */
 class SocialPeopleCritic : public CriticFunction
 {
@@ -89,7 +114,7 @@ public:
     const rclcpp::Logger & logger);
 
   /**
-   * @brief Pure vectorized evaluation of social costs for a batch of MPPI trajectories.
+   * @brief Pure vectorized evaluation of proxemic + intimate social costs for a batch of trajectories.
    * @param traj_x Shape (batch_size, time_steps)
    * @param traj_y Shape (batch_size, time_steps)
    * @param traj_yaws Shape (batch_size, time_steps)
@@ -108,6 +133,35 @@ public:
     const FootprintGeometry & footprint,
     const SocialPeopleConfig & config);
 
+  /**
+   * @brief Filter pedestrians within interaction_radius & frontal FOV and compute pairwise
+   * angular momentum Lz0, desired passing sign, and inverse-distance weight.
+   */
+  static std::vector<ReactiveAgentInteraction> computeReactiveInteractions(
+    float robot_x,
+    float robot_y,
+    float robot_yaw,
+    float robot_vx,
+    float robot_vy,
+    const std::vector<PersonTrack> & people,
+    const SocialMomentumConfig & sm_cfg);
+
+  /**
+   * @brief Pure vectorized evaluation of non-negative Social Momentum costs over the
+   * legibility horizon sm_cfg.horizon_s.
+   */
+  static xt::xtensor<float, 1> computeSocialMomentumCosts(
+    const xt::xtensor<float, 2> & traj_x,
+    const xt::xtensor<float, 2> & traj_y,
+    const xt::xtensor<float, 2> & traj_yaws,
+    const xt::xtensor<float, 2> & state_vx,
+    const xt::xtensor<float, 2> & state_vy,
+    bool is_holonomic,
+    float model_dt,
+    int trajectory_point_step,
+    const std::vector<ReactiveAgentInteraction> & interactions,
+    const SocialMomentumConfig & sm_cfg);
+
 protected:
   void peopleCallback(const people_msgs::msg::People::SharedPtr msg);
 
@@ -119,11 +173,21 @@ protected:
     const std::vector<PersonTrack> & people,
     float horizon_s);
 
+  void publishSocialMomentumMarkers(
+    float robot_x,
+    float robot_y,
+    const std::vector<ReactiveAgentInteraction> & interactions);
+
+  void clearSocialMomentumMarkersIfActive();
+
   // Parameters
   SocialPeopleConfig config_;
+  SocialMomentumConfig sm_config_;
   std::string people_topic_{"/people"};
   double people_timeout_s_{1.5};
   bool debug_mode_{false};
+  bool sm_debug_markers_{false};
+  std::string sm_debug_topic_{"~/social_momentum_markers"};
 
   // Frame & TF
   std::string global_frame_;
@@ -139,9 +203,14 @@ protected:
   // ROS interfaces
   rclcpp::Subscription<people_msgs::msg::People>::SharedPtr people_sub_;
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr marker_pub_;
+  rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr sm_debug_pub_;
+
+  // Rate limiting & cleanup state for Social Momentum markers
+  rclcpp::Time last_sm_debug_pub_time_{0, 0, RCL_ROS_TIME};
+  bool has_published_sm_debug_{false};
+  bool sm_markers_active_{false};
 };
 
 }  // namespace mppi::critics
 
 #endif  // SOCIAL_MPPI_CRITICS__SOCIAL_PEOPLE_CRITIC_HPP_
-
