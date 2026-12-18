@@ -324,6 +324,17 @@ std::vector<PersonTrack> SocialPeopleCritic::extractPeopleInFrame(
     if (!std::isfinite(person.position.x) || !std::isfinite(person.position.y)) {
       continue;
     }
+    bool is_detected = true;
+    const size_t ntags = std::min(person.tagnames.size(), person.tags.size());
+    for (size_t k = 0; k < ntags; ++k) {
+      if (person.tagnames[k] == "detected") {
+        is_detected = !(person.tags[k] == "false" || person.tags[k] == "0");
+        break;
+      }
+    }
+    if (!is_detected) {
+      continue;
+    }
 
     geometry_msgs::msg::Point pos_out = person.position;
     double vx_out = std::isfinite(person.velocity.x) ? person.velocity.x : 0.0;
